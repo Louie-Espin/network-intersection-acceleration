@@ -1,13 +1,13 @@
 import { useMemo, useEffect } from "react"
-import { Instances, Instance } from "@react-three/drei"
 import { PlaneGeometry, EdgesGeometry, Color, Vector2, DoubleSide } from "three";
 import * as THREE from "three"
 
-import { BVH } from "@/library/bvh/BVH";
+import { NodeBVH } from "@/library/bvh/BVH";
 
 type BvhBuilderProps = {
-    nodes: Node[],
+    bvh: NodeBVH[]
     depth: number
+    leaf_size: number
 }
 
 type PaneBVHProps = {
@@ -26,32 +26,29 @@ const PaneBVH = ({ position, scale, depth, filled }: PaneBVHProps) => {
     );
 
     /* Memoized geometry based on the [width, height] of the node's bounds */
-    const geometry: EdgesGeometry = useMemo(() => {
-        const plane = new PlaneGeometry(scale.x, scale.y);
+    const { geometry, width, height } = useMemo(() => {
+        const plane = new PlaneGeometry(...scale);
         const edges = new EdgesGeometry(plane);
         plane.dispose();
 
         const lines = new THREE.LineSegments(edges);
         lines.computeLineDistances();
 
-        return edges;
+        return { geometry: edges, width: scale.x, height: scale.y };
     }, [scale]);
 
     /* Clean up on geometry change or unmount */
-    useEffect(
-        () => { return () => geometry.dispose() },
-        [geometry]
-    );
+    useEffect(() => { return () => geometry.dispose() }, [geometry]);
 
     return (
         <group>
-            <lineSegments geometry={geometry} position={[...position, 0.001]}>
+            <lineSegments geometry={geometry} position={[position.x, position.y, 0.0]}>
                 <lineDashedMaterial color={color} transparent={true} opacity={0.5} depthWrite={false}
                                     dashSize={0.01} gapSize={0.05} />
             </lineSegments>
             { filled && (
-                <mesh position={[...position, 0.0]}>
-                    <planeGeometry args={[...scale]}/>
+                <mesh position={[position.x, position.y, 0.0]}>
+                    <planeGeometry args={[width, height]}/>
                     <meshBasicMaterial color={color} transparent={true} opacity={.5}
                                        side={DoubleSide} depthWrite={false} />
                 </mesh>
@@ -60,25 +57,19 @@ const PaneBVH = ({ position, scale, depth, filled }: PaneBVHProps) => {
     )
 }
 
-const BvhBuilder = ({nodes = [], depth}: BvhBuilderProps) => {
-    /* Re-Instantiate BVH when nodes change FIXME - WARNING: all BVH state will be wiped whenever deps change */
-    const bvh = useMemo(() => new BVH(nodes, depth), [nodes, depth]);
-    const edgeGeometry = useMemo(
-        () => new EdgesGeometry(new PlaneGeometry(1, 1)),
-        []
-    );
+const BvhRender = ({ bvh, depth, leaf_size }: BvhBuilderProps) => {
 
-    console.log("root:", bvh.Compact[0]);
-    console.log('BVH (compact):', bvh.Compact);
+    console.log('BVH:', bvh);
 
-    if (!bvh || !bvh.Compact.length) return null;
+    if (!bvh || !bvh.length) return null;
     return (
         <group>
-            {bvh.Compact.map((bv, i) => (
-                <PaneBVH key={i} position={bv.bounds.Center} scale={bv.bounds.Size} depth={bv.depth} filled={bv.depth == depth} />
+            {bvh.map((bv, i) => (
+                <PaneBVH key={i} position={bv.bounds.Center} scale={bv.bounds.Size} depth={bv.depth}
+                         filled={bv.depth == depth || bv.nodes.length <= leaf_size} />
             ))}
         </group>
     );
 }
 
-export default BvhBuilder;
+export default BvhRender;

@@ -1,15 +1,18 @@
 "use client"
 
-import { Camera, Canvas, Size } from "@react-three/fiber";
-import { OrbitControls } from "@react-three/drei";
-import { useEffect, useMemo, useState, ReactNode } from "react";
+import { useEffect, useMemo, useState, useRef, ReactNode } from "react";
+import { Vector2Like } from "three";
+import { Canvas } from "@react-three/fiber";
+import { MapControls } from "@react-three/drei";
 import { DSVParsedArray } from "d3";
-import * as THREE from "three";
 import * as d3 from "d3";
 
 import NetworkGeometry from "@/components/network-geometry";
-import BvhBuilder from "@/components/bvh-builder";
+import BvhRender from "@/components/bvh-render";
+import CameraAdjust from "@/components/camera-adjust";
 import { useBVHContext } from "@/components/context/bvh-context";
+
+import { BVH } from "@/library/bvh/BVH";
 
 type SceneProps = {
     children?: ReactNode
@@ -35,8 +38,8 @@ function parseNetwork(data?: DSVParsedArray<object>): Network {
 
     /* Form a set of all unique nodes from the data */
     const nodes = Array.from(source.union(target)).map((id: string) => {
-        let direction = source.has(id) ? "source" : "target";
-        let edge = filtered.find(edge => edge[direction] == id);
+        const direction = source.has(id) ? "source" : "target";
+        const edge = filtered.find(edge => edge[direction] == id);
 
         if (!edge) throw Error("Error parsing network: node-edge mismatch!");
 
@@ -52,17 +55,16 @@ function parseNetwork(data?: DSVParsedArray<object>): Network {
 }
 
 export default function Scene({ children }: SceneProps) {
-    const { url, maxDepth } = useBVHContext();
-    const [data, setData] = useState<DSVParsedArray<object>>(null);
+    const controlsRef = useRef(null);
+    const { url, maxDepth, maxLeaf } = useBVHContext();
+    const [data, setData] = useState<DSVParsedArray<object>>();
 
     /* Fetching .CSV data */
     useEffect(() => {
         let cancelled = false;
 
         d3.csv(url, d3.autoType)
-            .then(res => {
-                if (!cancelled) setData(res)
-            })
+            .then(res => (!cancelled && setData(res)))
             .catch(console.error);
 
         return () => { cancelled = true; };
@@ -71,53 +73,30 @@ export default function Scene({ children }: SceneProps) {
     /* Parse d3 array into separate nodes & edges */
     const network = useMemo(() => (parseNetwork(data)), [data]);
 
-    /* on each network state change, updates the bounds of the viewport */
-    const bounds = useMemo(() => {
-        if (network?.nodes.length === 0)
-            return { cX: 0, cY: 0, width: 10, height: 10 };
+    /* Re-Instantiate BVH when nodes change FIXME - WARNING: all BVH state will be wiped whenever deps change */
+    const bvh = useMemo(() => new BVH(network.nodes, maxDepth, maxLeaf), [network, maxDepth, maxLeaf]);
 
-        const { nodes } = network;
-
-        const xs = nodes.map((n) => n.x);
-        const ys = nodes.map((n) => n.y);
-        const minX = Math.min(...xs);
-        const maxX = Math.max(...xs);
-        const minY = Math.min(...ys);
-        const maxY = Math.max(...ys);
+    /* On BVH change: update viewport bounds */
+    const view: { center: Vector2Like, scale: Vector2Like } = useMemo(() => {
+        if (!bvh?.Compact?.[0])
+            return { center: { x: 0, y: 0 }, scale: { x: 0, y: 0 } };
 
         return {
-            cX: (minX + maxX) / 2,
-            cY: (minY + maxY) / 2,
-            width: Math.max(maxX - minX, 1),
-            height: Math.max(maxY - minY, 1),
+            center: bvh.Compact[0].bounds.Center,
+            scale: bvh.Compact[0].bounds.Size
         };
-    }, [network]);
-
-    /* camera set-up */
-    const onCanvas = (camera: Camera, size: Size): void => {
-        const cam = camera as THREE.OrthographicCamera;
-        const aspect = (size.width / size.height);
-        const halfHeight = Math.max(bounds.height, bounds.width / aspect) * 0.6;
-
-        cam.left = -halfHeight * aspect;
-        cam.right = halfHeight * aspect;
-        cam.top = halfHeight;
-        cam.bottom = -halfHeight;
-        cam.updateProjectionMatrix();
-    }
+    }, [bvh]);
 
     return (
         <div className="w-screen h-screen relative">
             <Canvas id="canvas-layer" className="absolute inset-0 z-[0] cursor-crosshair"
-                    orthographic camera={{ position: [bounds.cX, bounds.cY, 100], near: 0.1, far: 1000, }}
-                    onCreated={({ camera, size }) => onCanvas(camera, size)}
+                    orthographic camera={{ position: [view.center.x, view.center.y, 100], near: 0.1, far: 1000, }}
             >
                 <color attach="background" args={["#0f172a"]} />
                 <NetworkGeometry network={network} />
-                <BvhBuilder nodes={network.nodes} depth={maxDepth}/>
-                <OrbitControls target={[bounds.cX, bounds.cY, 0]}
-                               enableRotate={false} enablePan enableZoom screenSpacePanning
-                />
+                <BvhRender bvh={bvh.Compact ?? []} depth={maxDepth} leaf_size={maxLeaf} />
+                <MapControls makeDefault enableRotate={false} screenSpacePanning ref={controlsRef} />
+                <CameraAdjust center={view.center} scale={view.scale} controlsRef={controlsRef} />
             </Canvas>
             <div id="ui-layer" className="w-screen h-screen absolute inset-0 z-50 pointer-events-none">
                 {children}

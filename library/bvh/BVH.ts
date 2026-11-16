@@ -48,7 +48,7 @@ class BoundingVolume {
     }
 }
 
-export class BVH {
+ class BVH {
 
     private bvh: NodeBVH[] = [];
     private max_depth:  number = 7;
@@ -177,3 +177,5 @@ export class BVH {
         else return Infinity;
     }
 }
+
+export { BVH, NodeBVH };
