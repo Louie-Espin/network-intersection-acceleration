@@ -13,6 +13,13 @@ import CameraAdjust from "@/components/camera-adjust";
 import { useBVHContext } from "@/components/context/bvh-context";
 
 import { BVH } from "@/library/bvh/BVH";
+import { Center, SAH, type SplitStrategy } from "@/library/bvh/split-strategy";
+import type { SplitStrategies } from "@/types/common";
+
+const strategyFactories = {
+    center: () => new Center(),
+    SAH: () => new SAH(),
+} satisfies Record<SplitStrategies, () => SplitStrategy>;
 
 type SceneProps = {
     children?: ReactNode
@@ -56,7 +63,7 @@ function parseNetwork(data?: DSVParsedArray<object>): Network {
 
 export default function Scene({ children }: SceneProps) {
     const controlsRef = useRef(null);
-    const { url, maxDepth, maxLeaf } = useBVHContext();
+    const { url, maxDepth, maxLeaf, strategy } = useBVHContext();
     const [data, setData] = useState<DSVParsedArray<object>>();
 
     /* Fetching .CSV data */
@@ -74,7 +81,10 @@ export default function Scene({ children }: SceneProps) {
     const network = useMemo(() => (parseNetwork(data)), [data]);
 
     /* Re-Instantiate BVH when nodes change FIXME - WARNING: all BVH state will be wiped whenever deps change */
-    const bvh = useMemo(() => new BVH(network.nodes, maxDepth, maxLeaf), [network, maxDepth, maxLeaf]);
+    const bvh = useMemo(
+        () => new BVH(network.nodes, maxDepth, maxLeaf, strategyFactories[strategy]()),
+        [network, maxDepth, maxLeaf, strategy]
+    );
 
     /* On BVH change: update viewport bounds */
     const view: { center: Vector2Like, scale: Vector2Like } = useMemo(() => {

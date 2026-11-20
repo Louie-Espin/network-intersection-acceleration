@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useContext, useState, ReactNode } from "react";
+import type { SplitStrategies } from "@/types/common";
 
 type BVHContextType = {
     url: string
@@ -9,8 +10,8 @@ type BVHContextType = {
     setMaxDepth: (num: number) => void
     maxLeaf: number
     setMaxLeaf: (num: number) => void
-    strategy: string
-    setStrategy: (s: string) => void
+    strategy: SplitStrategies
+    setStrategy: (s: SplitStrategies) => void
 };
 
 const BVHContext = createContext<BVHContextType | null>(null);
@@ -19,7 +20,7 @@ export function BVHContextProvider({ children }: { children: ReactNode }) {
     const [url, setURL] = useState<string>("data/graph_md_7_47.csv");
     const [maxDepth, setMaxDepth] = useState<number>(7);
     const [maxLeaf, setMaxLeaf] = useState<number>(5);
-    const [strategy, setStrategy] = useState<string>("alternate")
+    const [strategy, setStrategy] = useState<SplitStrategies>("center")
 
     return (
         <BVHContext.Provider value={{

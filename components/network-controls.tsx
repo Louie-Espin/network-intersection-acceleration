@@ -1,6 +1,6 @@
 "use client";
 
-import {ReactNode, useState} from "react";
+import { ReactNode } from "react";
 
 import { useBVHContext } from "@/components/context/bvh-context";
 import Button from "@/components/ui/button"
@@ -15,11 +15,9 @@ const csv_items = [
 ]
 
 const strategies = [
-    { label: "Center (Alternating Axis)", value: "center" },
-    { label: "Center (X-Axis)",           value: "center-x" },
-    { label: "Center (Y-Axis)",           value: "center-y" },
-    { label: "Mean Cuts",                 value: "mean" },
-    { label: "Surface Area Heuristic",    value: "SAH" },
+    { label: "Center",  value: "center" },
+    { label: "Average", value: "mean" },
+    { label: "Surface Area Heuristic", value: "SAH" },
 ]
 
 const ControlsGroup = ({ title, children }: { title: string, children?: ReactNode }) => {

@@ -1,4 +1,4 @@
-type Node = {
+type NetworkNode = {
     id: string,
     group: string,
     x: number,
@@ -11,6 +11,10 @@ type Edge = {
 };
 
 type Network = {
-    nodes: Node[],
+    nodes: NetworkNode[],
     edges: Edge[]
 };
+
+/** Supported BVH split strategies, shared by construction and UI state. */
+export type SplitStrategies = "center" | "SAH";
+

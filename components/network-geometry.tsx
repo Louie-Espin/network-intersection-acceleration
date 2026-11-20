@@ -12,7 +12,7 @@ export default function NetworkGeometry({ network }: { network: Network }) {
         const linePositions: Float32Array<ArrayBuffer> = new Float32Array(edges.length * 6) ?? [];
 
         /* allows for indexing later FIXME: just do this when you parse the network? */
-        const nodeLookup: Map<string, Node> = new Map(nodes.map((n: Node) => [n.id, n]));
+        const nodeLookup: Map<string, NetworkNode> = new Map(nodes.map((n: NetworkNode) => [n.id, n]));
 
         /* flatten [x,y,z] coordinates of each node into a sequential buffer */
         nodes.forEach((node, i) => {
