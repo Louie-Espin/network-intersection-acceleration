@@ -1,11 +1,17 @@
 import { useMemo } from "react";
+import { BufferAttribute, BufferGeometry, DoubleSide } from "three";
 
-export default function NetworkGeometry({ network }: { network: Network }) {
+type NetworkGeometryProps = {
+    network: Network;
+    triangles: Uint32Array<ArrayBufferLike>;
+}
+
+export default function NetworkGeometry({ network, triangles }: NetworkGeometryProps) {
     const { nodes, edges } = network;
 
     const { pointPositions, linePositions } = useMemo(() => {
         if (!nodes || !edges)
-            return { pointPositions: new Float32Array<ArrayBuffer>(), linePositions: new Float32Array<ArrayBuffer>() };
+            return { pointPositions: new Float32Array(0), linePositions: new Float32Array(0) };
 
         /* buffers of coordinate positions that will be read by the GPU */
         const pointPositions: Float32Array<ArrayBuffer> = new Float32Array(nodes.length * 3) ?? [];
@@ -29,23 +35,41 @@ export default function NetworkGeometry({ network }: { network: Network }) {
         });
 
         return { pointPositions, linePositions };
-    }, [network]);
+    }, [nodes, edges]);
+
+    /* Create geometry based on the provided delaunay triangulation and the flattened set of network nodes */
+    const geometry = useMemo(() => {
+        if (!pointPositions.length || !triangles.length)
+            return new BufferGeometry();
+
+        const geom = new BufferGeometry();
+        geom.setAttribute('position', new BufferAttribute(pointPositions, 3));
+        geom.setIndex(new BufferAttribute(triangles, 1));
+        geom.computeVertexNormals();
+
+        return geom;
+    }, [triangles, pointPositions]);
 
     /* Render the network as a group of points & line segments */
     return (
-        <group>
-            <lineSegments>
-                <bufferGeometry>
-                    <bufferAttribute attach="attributes-position" args={[linePositions, 3]} />
-                </bufferGeometry>
-                <lineBasicMaterial color="#64748b" transparent={true} opacity={0.5} />
-            </lineSegments>
-            <points>
-                <bufferGeometry>
-                    <bufferAttribute attach="attributes-position" args={[pointPositions, 3]} />
-                </bufferGeometry>
-                <pointsMaterial color="#38bdf8" size={4} sizeAttenuation={false} />
-            </points>
-        </group>
+        <>
+            <mesh geometry={geometry}>
+                <meshBasicMaterial color="#00aaff" wireframe side={DoubleSide} />
+            </mesh>
+            <group>
+                <lineSegments>
+                    <bufferGeometry>
+                        <bufferAttribute attach="attributes-position" args={[linePositions, 3]} />
+                    </bufferGeometry>
+                    <lineBasicMaterial color="#64748b" transparent={true} opacity={0.5} />
+                </lineSegments>
+                <points>
+                    <bufferGeometry>
+                        <bufferAttribute attach="attributes-position" args={[pointPositions, 3]} />
+                    </bufferGeometry>
+                    <pointsMaterial color="#38bdf8" size={4} sizeAttenuation={false} />
+                </points>
+            </group>
+        </>
     );
 }

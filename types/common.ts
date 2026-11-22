@@ -16,5 +16,5 @@ type Network = {
 };
 
 /** Supported BVH split strategies, shared by construction and UI state. */
-export type SplitStrategies = "center" | "SAH";
+type SplitStrategies = "center" | "SAH";
 

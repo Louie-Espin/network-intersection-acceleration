@@ -14,7 +14,6 @@ import { useBVHContext } from "@/components/context/bvh-context";
 
 import { BVH } from "@/library/bvh/BVH";
 import { Center, SAH, type SplitStrategy } from "@/library/bvh/split-strategy";
-import type { SplitStrategies } from "@/types/common";
 
 const strategyFactories = {
     center: () => new Center(),
@@ -80,6 +79,9 @@ export default function Scene({ children }: SceneProps) {
     /* Parse d3 array into separate nodes & edges */
     const network = useMemo(() => (parseNetwork(data)), [data]);
 
+    /* Create a delaunay triangulation based on the parsed set of network nodes */
+    const delaunay = useMemo(() => d3.Delaunay.from(network.nodes, d => d.x, d => d.y), [network.nodes])
+
     /* Re-Instantiate BVH when nodes change FIXME - WARNING: all BVH state will be wiped whenever deps change */
     const bvh = useMemo(
         () => new BVH(network.nodes, maxDepth, maxLeaf, strategyFactories[strategy]()),
@@ -103,7 +105,7 @@ export default function Scene({ children }: SceneProps) {
                     orthographic camera={{ position: [view.center.x, view.center.y, 100], near: 0.1, far: 1000, }}
             >
                 <color attach="background" args={["#0f172a"]} />
-                <NetworkGeometry network={network} />
+                <NetworkGeometry network={network} triangles={delaunay.triangles}/>
                 <BvhRender bvh={bvh.Compact ?? []} depth={maxDepth} leaf_size={maxLeaf} />
                 <MapControls makeDefault enableRotate={false} screenSpacePanning ref={controlsRef} />
                 <CameraAdjust center={view.center} scale={view.scale} controlsRef={controlsRef} />
