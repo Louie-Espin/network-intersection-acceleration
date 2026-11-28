@@ -6,7 +6,7 @@ type SliderProps = {
     id: string
     label: string
     value: number
-    onChange: (number) => void
+    onChange: (value: number) => void
     step?: number | string
     bounds?: { min: number, max: number }
 }
@@ -19,8 +19,8 @@ function Slider({ id, label, value, onChange, step, bounds }: SliderProps) {
                 <label htmlFor={id}>{`${label}: `}</label>
                 <output>{value}</output>
             </div>
-            <input id="discrete-slider" type="range" value={value}
-                   onChange={(e: ChangeEvent<HTMLInputElement>) => onChange(e.target.value)}
+            <input id={id} type="range" value={value}
+                   onChange={(e: ChangeEvent<HTMLInputElement>) => onChange(e.target.valueAsNumber)}
                    step={step ?? 1} min={bounds?.min ?? 0} max={bounds?.max ?? 100}
             />
         </div>

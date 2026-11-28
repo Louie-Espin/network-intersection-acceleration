@@ -4,10 +4,11 @@ import * as THREE from "three"
 
 import { NodeBVH } from "@/library/bvh/BVH";
 
-type BvhBuilderProps = {
+type BvhRenderProps = {
     bvh: NodeBVH[]
     depth: number
     leaf_size: number
+    showBVH?: boolean
 }
 
 type PaneBVHProps = {
@@ -57,14 +58,14 @@ const PaneBVH = ({ position, scale, depth, filled }: PaneBVHProps) => {
     )
 }
 
-const BvhRender = ({ bvh, depth, leaf_size }: BvhBuilderProps) => {
+const BvhRender = ({ bvh, depth, leaf_size, showBVH = true }: BvhRenderProps) => {
 
     console.log('BVH:', bvh);
 
     if (!bvh || !bvh.length) return null;
     return (
-        <group>
-            {bvh.map((bv, i) => (
+        <group visible={showBVH}>
+            {bvh.map((bv, i) => (bv.depth <= depth) && (
                 <PaneBVH key={i} position={bv.bounds.Center} scale={bv.bounds.Size} depth={bv.depth}
                          filled={bv.depth == depth || bv.nodes.length <= leaf_size} />
             ))}

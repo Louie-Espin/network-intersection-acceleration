@@ -3,9 +3,11 @@
 import { ReactNode } from "react";
 
 import { useBVHContext } from "@/components/context/bvh-context";
+import { useViewContext } from "@/components/context/view-context";
 import Button from "@/components/ui/button"
 import Select from "@/components/ui/select";
 import Slider from "@/components/ui/slider";
+import Checkbox from "@/components/ui/checkbox";
 
 const csv_items = [
     { label: "Default", value: "data/network_1.csv"      },
@@ -34,10 +36,18 @@ const ControlsGroup = ({ title, children }: { title: string, children?: ReactNod
 }
 
 const NetworkControls = () => {
-    const { url, setURL } = useBVHContext();
-    const { maxDepth, setMaxDepth } = useBVHContext();
-    const { maxLeaf, setMaxLeaf } = useBVHContext();
-    const { strategy, setStrategy } = useBVHContext();
+    const {
+        url,      setURL,
+        maxDepth, setMaxDepth,
+        maxLeaf,  setMaxLeaf,
+        strategy, setStrategy
+    } = useBVHContext();
+    const {
+        showBVH,         setShowBVH,
+        bvhVisibleDepth, setBvhVisibleDepth,
+        showDelaunay,    setShowDelaunay,
+        showNetwork,     setShowNetwork,
+    } = useViewContext();
 
     return (
         <div className="w-full max-w-xs my-12 ml-6 bg-black rounded-3xl opacity-[.6] pointer-events-auto">
@@ -53,6 +63,14 @@ const NetworkControls = () => {
                             bounds={{min: 0, max: 10}} value={maxDepth} onChange={setMaxDepth} />
                     <Slider id='leaf-slider' label="Maximum Leaf Size"
                             bounds={{min: 1, max: 20}} value={maxLeaf} onChange={setMaxLeaf} />
+                </ControlsGroup>
+                <ControlsGroup title="View">
+                    <Checkbox text="Show BVH" value={showBVH} onChange={setShowBVH} />
+                    <Slider id="bvh-visible-depth-slider" label="BVH Visible Depth"
+                            bounds={{ min: 0, max: maxDepth }} step={1}
+                            value={Math.min(bvhVisibleDepth, maxDepth)} onChange={setBvhVisibleDepth} />
+                    <Checkbox text="Show Delaunay Triangulation" value={showDelaunay} onChange={setShowDelaunay} />
+                    <Checkbox text="Show Network" value={showNetwork} onChange={setShowNetwork} />
                 </ControlsGroup>
                 <ControlsGroup title="Performance">
                     <Button text="Start Profiling"/>

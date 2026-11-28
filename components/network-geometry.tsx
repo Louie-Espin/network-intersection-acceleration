@@ -4,9 +4,11 @@ import { BufferAttribute, BufferGeometry, DoubleSide } from "three";
 type NetworkGeometryProps = {
     network: Network;
     triangles: Uint32Array<ArrayBufferLike>;
+    showDelaunay?: boolean;
+    showNetwork?: boolean;
 }
 
-export default function NetworkGeometry({ network, triangles }: NetworkGeometryProps) {
+export default function NetworkGeometry({ network, triangles, showDelaunay = true, showNetwork = true }: NetworkGeometryProps) {
     const { nodes, edges } = network;
 
     const { pointPositions, linePositions } = useMemo(() => {
@@ -53,10 +55,10 @@ export default function NetworkGeometry({ network, triangles }: NetworkGeometryP
     /* Render the network as a group of points & line segments */
     return (
         <>
-            <mesh geometry={geometry}>
+            <mesh geometry={geometry} visible={showDelaunay}>
                 <meshBasicMaterial color="#00aaff" wireframe side={DoubleSide} />
             </mesh>
-            <group>
+            <group visible={showNetwork}>
                 <lineSegments>
                     <bufferGeometry>
                         <bufferAttribute attach="attributes-position" args={[linePositions, 3]} />

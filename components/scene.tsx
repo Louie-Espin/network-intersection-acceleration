@@ -11,6 +11,7 @@ import NetworkGeometry from "@/components/network-geometry";
 import BvhRender from "@/components/bvh-render";
 import CameraAdjust from "@/components/camera-adjust";
 import { useBVHContext } from "@/components/context/bvh-context";
+import { useViewContext } from "@/components/context/view-context";
 
 import { BVH } from "@/library/bvh/BVH";
 import { Center, SAH, type SplitStrategy } from "@/library/bvh/split-strategy";
@@ -63,6 +64,7 @@ function parseNetwork(data?: DSVParsedArray<object>): Network {
 export default function Scene({ children }: SceneProps) {
     const controlsRef = useRef(null);
     const { url, maxDepth, maxLeaf, strategy } = useBVHContext();
+    const { showBVH, bvhVisibleDepth, showDelaunay, showNetwork } = useViewContext();
     const [data, setData] = useState<DSVParsedArray<object>>();
 
     /* Fetching .CSV data */
@@ -105,8 +107,8 @@ export default function Scene({ children }: SceneProps) {
                     orthographic camera={{ position: [view.center.x, view.center.y, 100], near: 0.1, far: 1000, }}
             >
                 <color attach="background" args={["#0f172a"]} />
-                <NetworkGeometry network={network} triangles={delaunay.triangles}/>
-                <BvhRender bvh={bvh.Compact ?? []} depth={maxDepth} leaf_size={maxLeaf} />
+                <NetworkGeometry network={network} triangles={delaunay.triangles} showDelaunay={showDelaunay} showNetwork={showNetwork} />
+                <BvhRender bvh={bvh.Compact ?? []} depth={Math.min(bvhVisibleDepth, maxDepth)} leaf_size={maxLeaf} showBVH={showBVH} />
                 <MapControls makeDefault enableRotate={false} screenSpacePanning ref={controlsRef} />
                 <CameraAdjust center={view.center} scale={view.scale} controlsRef={controlsRef} />
             </Canvas>
