@@ -18,7 +18,6 @@ const csv_items = [
 
 const strategies = [
     { label: "Center",  value: "center" },
-    { label: "Average", value: "mean" },
     { label: "Surface Area Heuristic", value: "SAH" },
 ]
 

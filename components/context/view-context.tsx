@@ -16,9 +16,9 @@ type ViewContextType = {
 const ViewContext = createContext<ViewContextType | null>(null);
 
 export function ViewContextProvider({ children }: { children: ReactNode }) {
-    const [showBVH, setShowBVH] = useState(true);
+    const [showBVH, setShowBVH] = useState(false);
     const [bvhVisibleDepth, setBvhVisibleDepth] = useState(7);
-    const [showDelaunay, setShowDelaunay] = useState(true);
+    const [showDelaunay, setShowDelaunay] = useState(false);
     const [showNetwork, setShowNetwork] = useState(true);
 
     return (

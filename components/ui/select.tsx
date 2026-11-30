@@ -2,23 +2,23 @@
 
 import { ChangeEvent } from "react";
 
-type SelectProps = {
+type SelectProps<T = string> = {
     id: string,
     label: string,
-    value: string,
+    value: T,
     options: { label: string, value: string }[]
-    onChange: (value: string) => void,
+    onChange: (value: T) => void,
 }
 
-function Select({ id, label, value, options, onChange }: SelectProps) {
+function Select<T = string>({ id, label, value, options, onChange }: SelectProps<T>) {
 
     return (
         <div className="flex flex-col items-start justify-center w-full h-auto">
             {label && <label htmlFor={id}>{label}</label>}
             <select
-                className="p-1 rounded-lg border-1 border-solid border-white w-full"
-                onChange={(e: ChangeEvent<HTMLSelectElement>) => onChange(e.target.value)}
-                id={id} name={id} value={value}
+                className="p-1 rounded-lg border border-solid border-white w-full"
+                onChange={(e: ChangeEvent<HTMLSelectElement>) => onChange(e.target.value as T)}
+                id={id} name={id} value={String(value)}
             >
                 {options.map(({ label, value }) => (
                     <option key={label} value={value}>

@@ -17,10 +17,10 @@ type BVHContextType = {
 const BVHContext = createContext<BVHContextType | null>(null);
 
 export function BVHContextProvider({ children }: { children: ReactNode }) {
-    const [url, setURL] = useState<string>("data/graph_md_7_47.csv");
+    const [url, setURL] = useState<string>("data/graph_lg_19_45.csv");
     const [maxDepth, setMaxDepth] = useState<number>(7);
     const [maxLeaf, setMaxLeaf] = useState<number>(5);
-    const [strategy, setStrategy] = useState<SplitStrategies>("center")
+    const [strategy, setStrategy] = useState<SplitStrategies>("SAH")
 
     return (
         <BVHContext.Provider value={{
