@@ -7,10 +7,10 @@ type SelectProps = {
     label: string,
     value: string,
     options: { label: string, value: string }[]
-    onChange: (string) => void,
+    onChange: (value: string) => void,
 }
 
-export default function Select({ id, label, value, options, onChange }: SelectProps) {
+function Select({ id, label, value, options, onChange }: SelectProps) {
 
     return (
         <div className="flex flex-col items-start justify-center w-full h-auto">
@@ -29,3 +29,5 @@ export default function Select({ id, label, value, options, onChange }: SelectPr
         </div>
     );
 }
+
+export default Select;
