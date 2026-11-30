@@ -10,6 +10,7 @@ import * as d3 from "d3";
 import NetworkGeometry from "@/components/network-geometry";
 import BvhRender from "@/components/bvh-render";
 import CameraAdjust from "@/components/camera-adjust";
+import CircleViewport from "@/components/viewport/circle-viewport";
 import { useBVHContext } from "@/components/context/bvh-context";
 import { useViewContext } from "@/components/context/view-context";
 
@@ -103,14 +104,14 @@ export default function Scene({ children }: SceneProps) {
 
     return (
         <div className="w-screen h-screen relative">
-            <Canvas id="canvas-layer" className="absolute inset-0 z-[0] cursor-crosshair"
-                    orthographic camera={{ position: [view.center.x, view.center.y, 100], near: 0.1, far: 1000, }}
-            >
+            <Canvas id="canvas-layer" className="absolute inset-0 z-[0] cursor-crosshair" gl={{ stencil: true }}
+                     orthographic camera={{ position: [view.center.x, view.center.y, 100], near: 0.1, far: 1000, }} >
                 <color attach="background" args={["#0f172a"]} />
                 <NetworkGeometry network={network} triangles={delaunay.triangles} showDelaunay={showDelaunay} showNetwork={showNetwork} />
                 <BvhRender bvh={bvh.Compact ?? []} depth={Math.min(bvhVisibleDepth, maxDepth)} leaf_size={maxLeaf} showBVH={showBVH} />
                 <MapControls makeDefault enableRotate={false} screenSpacePanning ref={controlsRef} />
                 <CameraAdjust center={view.center} scale={view.scale} controlsRef={controlsRef} />
+                <CircleViewport radius={200} />
             </Canvas>
             <div id="ui-layer" className="w-screen h-screen absolute inset-0 z-50 pointer-events-none">
                 {children}
