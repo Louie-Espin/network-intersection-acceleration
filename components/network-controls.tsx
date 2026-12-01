@@ -14,6 +14,7 @@ const csv_items = [
     { label: "Large",   value: "data/graph_lg_19_45.csv" },
     { label: "Medium",  value: "data/graph_md_7_47.csv"  },
     { label: "Small",   value: "data/graph_sm_9_58.csv"  },
+    { label: "Lattice", value: "data/graph_lattice_22x22.csv"  },
 ]
 
 const strategies = [
