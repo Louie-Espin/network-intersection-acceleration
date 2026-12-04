@@ -1,20 +1,3 @@
-type NetworkNode = {
-    id: string,
-    group: string,
-    x: number,
-    y: number
-};
-
-type Edge = {
-    source: string,
-    target: string
-};
-
-type Network = {
-    nodes: NetworkNode[],
-    edges: Edge[]
-};
-
-/** Supported BVH split strategies, shared by construction and UI state. */
-type SplitStrategies = "center" | "SAH";
+export type { Network, NetworkNode } from "../library/network/network";
+export type { SplitStrategies } from "../library/bvh/split-strategy";
 

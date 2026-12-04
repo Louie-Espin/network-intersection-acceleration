@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import { BufferAttribute, BufferGeometry, DoubleSide } from "three";
+import type { Network } from "@/library/network/network";
 
 type NetworkGeometryProps = {
     network: Network;
@@ -19,9 +20,6 @@ export default function NetworkGeometry({ network, triangles, showDelaunay = tru
         const pointPositions: Float32Array<ArrayBuffer> = new Float32Array(nodes.length * 3) ?? [];
         const linePositions: Float32Array<ArrayBuffer> = new Float32Array(edges.length * 6) ?? [];
 
-        /* allows for indexing later FIXME: just do this when you parse the network? */
-        const nodeLookup: Map<string, NetworkNode> = new Map(nodes.map((n: NetworkNode) => [n.id, n]));
-
         /* flatten [x,y,z] coordinates of each node into a sequential buffer */
         nodes.forEach((node, i) => {
             pointPositions[i * 3] = node.x;
@@ -31,9 +29,7 @@ export default function NetworkGeometry({ network, triangles, showDelaunay = tru
 
         /* flatten [x,y,z] coordinates of each edge direction into a sequential buffer */
         edges.forEach((edge, i) => {
-            const source = nodeLookup.get(edge.source)!;
-            const target = nodeLookup.get(edge.target)!;
-            linePositions.set([source.x, source.y, 0, target.x, target.y, 0,], i * 6);
+            linePositions.set([edge.x1, edge.y1, 0, edge.x2, edge.y2, 0], i * 6);
         });
 
         return { pointPositions, linePositions };

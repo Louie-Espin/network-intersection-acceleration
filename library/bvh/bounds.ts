@@ -1,4 +1,9 @@
-import { Vector2, Vector2Like } from "three";
+import { Vector2, type Vector2Like } from "three";
+
+/** Bounds plus the position used by split strategies. */
+export interface BoundedPrimitive extends Vector2Like {
+    readonly bounds: Bounds;
+}
 
 class Bounds {
 
@@ -7,9 +12,14 @@ class Bounds {
 
     constructor() {}
 
-    updateBounds({x, y}: Vector2Like) {
-        this.#_max.max({ x, y });
-        this.#_min.min({ x, y });
+    updateBounds(value: Vector2Like | Bounds) {
+        if (value instanceof Bounds) {
+            this.#_max.max(value.Max);
+            this.#_min.min(value.Min);
+        } else {
+            this.#_max.max(value);
+            this.#_min.min(value);
+        }
     }
 
     get Min(): Vector2 {
