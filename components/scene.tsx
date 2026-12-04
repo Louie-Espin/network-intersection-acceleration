@@ -108,7 +108,7 @@ export default function Scene({ children }: SceneProps) {
                      orthographic camera={{ position: [view.center.x, view.center.y, 100], near: 0.1, far: 1000, }} >
                 <color attach="background" args={["#0f172a"]} />
                 <NetworkGeometry network={network} triangles={delaunay.triangles} showDelaunay={showDelaunay} showNetwork={showNetwork} />
-                <BvhRender bvh={bvh.Compact ?? []} depth={Math.min(bvhVisibleDepth, maxDepth)} leaf_size={maxLeaf} showBVH={showBVH} />
+                <BvhRender bvh={bvh.Compact ?? []} depth={Math.min(bvhVisibleDepth, maxDepth)} showBVH={showBVH} />
                 <MapControls makeDefault enableRotate={false} screenSpacePanning ref={controlsRef} />
                 <CameraAdjust center={view.center} scale={view.scale} controlsRef={controlsRef} />
                 <CircleViewport radius={200} />
