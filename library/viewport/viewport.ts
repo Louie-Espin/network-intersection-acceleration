@@ -1,5 +1,33 @@
-import Bounds from '@/library/bvh/bounds'
-import { Vector2, Vector2Like, Ray } from "three";
+import { Vector2, type Vector2Like } from "three";
+
+import type Bounds from "@/library/bvh/bounds";
+import { Edge } from "@/library/network/edge";
+
+export function intersectsCircumference(bounds: Bounds, { x, y }: Vector2Like, radiusSquared: number): boolean {
+    const { Min: min, Max: max } = bounds;
+    const nearX = Math.max(min.x - x, 0, x - max.x);
+    const nearY = Math.max(min.y - y, 0, y - max.y);
+    if (nearX * nearX + nearY * nearY > radiusSquared)
+        return false;
+
+    const farX = Math.max(Math.abs(min.x - x), Math.abs(max.x - x));
+    const farY = Math.max(Math.abs(min.y - y), Math.abs(max.y - y));
+    return farX * farX + farY * farY >= radiusSquared;
+}
+
+/** Intersection nearest the outside endpoint of a visible-to-hidden segment. */
+export function circleExitPoint(visible: Vector2, outside: Vector2, center: Vector2Like, radiusSquared: number): Vector2 {
+    const direction = new Vector2().subVectors(outside, visible);
+    const offset = new Vector2().subVectors(visible, center);
+    const a = direction.lengthSq();
+    const halfB = offset.dot(direction);
+    const c = offset.lengthSq() - radiusSquared;
+    const root = Math.sqrt(halfB * halfB - a * c);
+    // Take the exit root even if the visible endpoint lies on the boundary.
+    // Use the equivalent formula for positive halfB to avoid cancellation.
+    const t = halfB > 0 ? -c / (root + halfB) : (root - halfB) / a;
+    return offset.copy(visible).addScaledVector(direction, Math.min(t, 1));
+}
 
 class HitInfo {
     constructor(
@@ -11,16 +39,15 @@ class HitInfo {
 }
 
 export interface Viewport {
-    shape<T>(): T
-    intersects(ray: Ray): HitInfo
-    bounds(): Bounds
+    SDF(point: Vector2Like): number;
+    intersects(edge: Edge): boolean
 }
 
 export class CircleViewport implements Viewport {
 
     constructor(
         public radius: number,
-        public center: Vector2
+        public center: Vector2 = new Vector2(0, 0),
     ) { }
 
     dot(a: Vector2Like, b: Vector2Like): number {
@@ -28,10 +55,46 @@ export class CircleViewport implements Viewport {
     }
 
     /**
+     * Return the shortest distance for a given point to this viewport's boundary. Negative values indicate inside.=
+     * @param point - an [x,y] coordinate. Offset by the viewport's `center` to account for moving viewport position.
+     */
+    SDF(point: Vector2Like): number {
+        const x = point.x - this.center.x;
+        const y = point.y - this.center.y;
+        return Math.sqrt(x * x + y * y) - this.radius;
+    }
+
+    /**
+     * @summary Uses viewport's SDF to determine whether a given edge intersects the viewport
+     * @param edge - link between two nodes of a 2D node-edge network
+     *
+     * An intersecting edge is defined by two ends:
+     * - t1: outside the bounds of the shape
+     * - t2: within the bounds of the shape
+     *
+     * SDFs naturally capture this information:
+     * - any point within the bounds is negative
+     * - any point outside is positive distance
+     *
+     * For any given edge of a node that passes the bvh bounds test, test both ends [t1, t2]:
+     * - if one node distance is positive and the other is negative, then their edge intersects
+     * - if both node distances are positive, the edge does not intersect (ignore)
+     * - if both distances are negative, the nodes are not present inside the viewport, even if their edge might intersect (ignore)
+     */
+    intersects(edge: Edge): boolean {
+        const { origin, end } = edge
+
+        const t1 = this.SDF(origin);
+        const t2 = this.SDF(end);
+
+        return (t1 > 0 && t2 < 0) || (t1 < 0 && t2 > 0);
+    }
+
+    /**
      * For a given ray, performs a line-circle intersection test and returns any hit information.
      * @param ray
      */
-    intersects(ray: Ray): HitInfo {
+    getIntersection(ray: Edge): HitInfo {
         const { radius, center, dot } = this;
         const hit = new HitInfo(false);
 
