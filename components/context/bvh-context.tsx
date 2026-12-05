@@ -1,7 +1,6 @@
 "use client";
 
 import { createContext, useContext, useState, ReactNode } from "react";
-import type { SplitStrategies } from "@/types/common";
 
 type BVHContextType = {
     url: string
