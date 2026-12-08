@@ -9,17 +9,15 @@ import * as d3 from "d3";
 import NetworkGeometry from "@/components/network-geometry";
 import BvhRender from "@/components/bvh-render";
 import CameraAdjust from "@/components/camera-adjust";
-import CircleViewport from "@/components/viewport/circle-viewport";
+import CircleViewportRender from "@/components/viewport/circle-viewport";
 import { useBVHContext } from "@/components/context/bvh-context";
 import { useViewContext } from "@/components/context/view-context";
 
 import { BVH } from "@/library/bvh/BVH";
 import { createSplitStrategy } from "@/library/bvh/split-strategy";
-import { delaunayNetwork, parseNetwork } from "@/library/network/helpers";
+import { delaunayNetwork, parseNetwork, type Network } from "@/library/network/helpers";
 
-type SceneProps = {
-    children?: ReactNode
-}
+type SceneProps = { children?: ReactNode }
 
 export default function Scene({ children }: SceneProps) {
     const controlsRef = useRef(null);
@@ -43,12 +41,12 @@ export default function Scene({ children }: SceneProps) {
     /* Re-Instantiate BVH when nodes change FIXME - WARNING: all BVH state will be wiped whenever deps change */
     const bvh = useMemo(
         () => new BVH(network.nodes, maxDepth, maxLeaf, createSplitStrategy(strategy)),
-        [network, maxDepth, maxLeaf, strategy]
+        [network.nodes, maxDepth, maxLeaf, strategy]
     );
 
     /* On BVH change: update viewport bounds */
-    const view: { center: Vector2Like, scale: Vector2Like } = useMemo(() => {
-        if (!bvh?.Compact?.[0])
+    const { center, scale } = useMemo((): { center: Vector2Like, scale: Vector2Like } => {
+        if (!bvh.primitives.length)
             return { center: { x: 0, y: 0 }, scale: { x: 0, y: 0 } };
 
         return {
@@ -59,14 +57,15 @@ export default function Scene({ children }: SceneProps) {
 
     return (
         <div className="w-screen h-screen relative">
-            <Canvas id="canvas-layer" className="absolute inset-0 z-[0] cursor-crosshair" gl={{ stencil: true }}
-                     orthographic camera={{ position: [view.center.x, view.center.y, 100], near: 0.1, far: 1000, }} >
+            <Canvas id="canvas-layer" className="absolute inset-0 z-0 cursor-crosshair" gl={{ stencil: true }}
+                orthographic camera={{ position: [center.x, center.y, 100], near: 0.1, far: 1000 }}
+            >
                 <color attach="background" args={["#0f172a"]} />
                 <NetworkGeometry network={network} triangles={triangles} showDelaunay={showDelaunay} showNetwork={showNetwork} />
                 <BvhRender bvh={bvh.Compact ?? []} depth={Math.min(bvhVisibleDepth, maxDepth)} showBVH={showBVH} />
                 <MapControls makeDefault enableRotate={false} screenSpacePanning ref={controlsRef} />
-                <CameraAdjust center={view.center} scale={view.scale} controlsRef={controlsRef} />
-                <CircleViewport radius={200} />
+                <CameraAdjust center={center} scale={scale} controlsRef={controlsRef} />
+                <CircleViewportRender radius={200} bvh={bvh} edges={network.edges} showIntersections={showNetwork} />
             </Canvas>
             <div id="ui-layer" className="w-screen h-screen absolute inset-0 z-50 pointer-events-none">
                 {children}
