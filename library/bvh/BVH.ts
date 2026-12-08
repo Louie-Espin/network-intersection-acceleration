@@ -2,7 +2,7 @@ import type { Vector2Like } from "three";
 import { Center, type SplitStrategy } from "@/library/bvh/split-strategy";
 import Bounds from "@/library/bvh/bounds";
 
-class NodeBVH<T extends Vector2Like> {
+class NodeBVH<T extends Vector2Like = Vector2Like> {
     constructor(
         public bounds: Bounds = new Bounds(),
         public depth: number = 0,
@@ -16,27 +16,23 @@ class BVH<T extends Vector2Like = Vector2Like> {
     private bvh: NodeBVH<T>[] = [];
     readonly max_depth:  number = 7;
     readonly num_leaves: number = 5;
-    readonly strategy: SplitStrategy = new Center()
+    readonly strategy: SplitStrategy;
 
     /**
-     * Build a hierarchy of bounded primitives.
-     * @param primitives - primitives with bounds and a position used for partitioning
+     * Build a hierarchy of points.
+     * @param primitives - point positions used for partitioning and bounds
      * @param maxDepth - maximum depth of the BVH tree
      * @param numLeaves - target maximum leaf size (depth limits or coincident points may prevent splitting)
      * @param strategy - split implementation; defaults to longest-axis midpoint
      */
-    constructor(primitives: T[], maxDepth = 7, numLeaves = 5, strategy: SplitStrategy) {
+    constructor(primitives: T[], maxDepth = 7, numLeaves = 5, strategy: SplitStrategy = new Center()) {
         // set bvh options TODO create an options object param
         this.max_depth  = maxDepth;
         this.num_leaves = numLeaves;
         this.strategy = strategy;
 
-        // create a root bounding box - encloses every primitive in the graph
-        const bounds: Bounds = new Bounds();
-        primitives.forEach((n) => bounds.updateBounds({ x: n.x, y: n.y }));
-
         // Split the root using the selected strategy and build limits.
-        this.bvh.push(new NodeBVH(bounds, 0, primitives, 0));
+        this.bvh.push(new NodeBVH(this.createBounds(primitives), 0, primitives, 0));
         this.Split(this.bvh[0]);
     }
 
@@ -52,17 +48,35 @@ class BVH<T extends Vector2Like = Vector2Like> {
 
     /** Visit primitives in BVH leaves if their bounds pass the predicate */
     forEachCandidate(acceptsBounds: (bounds: Bounds) => boolean, visit: (primitive: T) => void): void {
+        this.forEachLeaf(acceptsBounds, primitives => {
+            for (const primitive of primitives) visit(primitive);
+        });
+    }
+
+    /** Visit leaves if their bounds and their ancestors' bounds pass the predicate. */
+    forEachLeaf(
+        acceptsBounds: (bounds: Bounds, index: number) => boolean,
+        visit: (primitives: readonly T[], index: number) => void,
+    ): void {
         if (!this.primitives.length) return;
         const stack = [0];
         while (stack.length) {
-            const { bounds, childIdx, primitives } = this.bvh[stack.pop()!];
-            if (!acceptsBounds(bounds))
+            const index = stack.pop()!;
+            const { bounds, childIdx, primitives } = this.bvh[index];
+            if (!acceptsBounds(bounds, index))
                 continue;
             if (childIdx)
                 stack.push(childIdx, childIdx + 1);
             else
-                for (const p of primitives) visit(p);
+                visit(primitives, index);
         }
+    }
+
+    /** Helper - creates bounds for a given set of points. */
+    private createBounds(primitives: readonly T[]): Bounds {
+        const bounds = new Bounds();
+        for (const primitive of primitives) bounds.updateBounds(primitive);
+        return bounds;
     }
 
     private Split(parent: NodeBVH<T>, depth: number = 0 ): void {
@@ -74,11 +88,9 @@ class BVH<T extends Vector2Like = Vector2Like> {
 
         // Siblings are adjacent in the compact array; zero marks a leaf.
         parent.childIdx = this.bvh.length;
-        const [childA, childB] = groups.map(nodes => {
-            const bounds = new Bounds();
-            nodes.forEach(node => bounds.updateBounds(node));
-            return new NodeBVH(bounds, depth + 1, nodes);
-        });
+        const [childA, childB] = groups.map(primitives =>
+            new NodeBVH(this.createBounds(primitives), depth + 1, primitives),
+        );
 
         // update the BVH & continue splitting recursively
         this.bvh.push(childA);

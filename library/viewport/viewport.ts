@@ -1,42 +1,25 @@
 import { Vector2, type Vector2Like } from "three";
 
+import type { BVH } from "@/library/bvh/BVH";
 import type Bounds from "@/library/bvh/bounds";
-import  { Edge } from "@/library/network/edge";
-import  { NetworkEdgeIndex } from "@/library/network/edge-index";
+import type { Edge } from "@/library/network/edge";
+import type { NetworkEdge, NetworkNode } from "@/library/network/helpers";
 
-export function intersectsCircumference(bounds: Bounds, { x, y }: Vector2Like, radiusSquared: number): boolean {
+// Each network reuses its marks across queries and BVH rebuilds.
+const edgeVisits = new WeakMap<readonly NetworkEdge[], { marks: Uint32Array; stamp: number }>();
+
+function nearestDistanceSquared(bounds: Bounds, { x, y }: Vector2Like): number {
     const { Min: min, Max: max } = bounds;
     const nearX = Math.max(min.x - x, 0, x - max.x);
     const nearY = Math.max(min.y - y, 0, y - max.y);
-    if (nearX * nearX + nearY * nearY > radiusSquared)
-        return false;
+    return nearX * nearX + nearY * nearY;
+}
 
+function farthestDistanceSquared(bounds: Bounds, { x, y }: Vector2Like): number {
+    const { Min: min, Max: max } = bounds;
     const farX = Math.max(Math.abs(min.x - x), Math.abs(max.x - x));
     const farY = Math.max(Math.abs(min.y - y), Math.abs(max.y - y));
-    return farX * farX + farY * farY >= radiusSquared;
-}
-
-/** Intersection nearest the outside endpoint of a visible-to-hidden segment. */
-export function circleExitPoint(visible: Vector2, outside: Vector2, center: Vector2Like, radiusSquared: number): Vector2 {
-    const direction = new Vector2().subVectors(outside, visible);
-    const offset = new Vector2().subVectors(visible, center);
-    const a = direction.lengthSq();
-    const halfB = offset.dot(direction);
-    const c = offset.lengthSq() - radiusSquared;
-    const root = Math.sqrt(halfB * halfB - a * c);
-    // Take the exit root even if the visible endpoint lies on the boundary.
-    // Use the equivalent formula for positive halfB to avoid cancellation.
-    const t = halfB > 0 ? -c / (root + halfB) : (root - halfB) / a;
-    return offset.copy(visible).addScaledVector(direction, Math.min(t, 1));
-}
-
-class HitInfo {
-    constructor(
-        public hit: boolean = false,
-        public angle: number = 0,
-        public hitPoint: Vector2 = new Vector2(0, 0),
-        public normal: Vector2 = new Vector2(0, 0),
-    ) { }
+    return farX * farX + farY * farY;
 }
 
 abstract class Viewport {
@@ -47,7 +30,7 @@ abstract class Viewport {
     protected constructor(public center: Vector2 = new Vector2(0, 0)) { }
 
     abstract SDF(point: Vector2Like): number;
-    abstract findIntersections(index: NetworkEdgeIndex): Edge[];
+    abstract findIntersections(bvh: BVH<NetworkNode>, edges: readonly NetworkEdge[]): Vector2Like[];
 
     /**
      * @summary Uses viewport's SDF to determine whether a given edge intersects the viewport
@@ -73,26 +56,26 @@ abstract class Viewport {
     /**
      * Treat the given edge as a ray and march along its length using sphere-tracing.
      * Returns its closest distance to the viewport surface, or `null` if it exceeds its `maxSteps` budget
+     *
+     * @summary Sphere-trace along the edge and return a boundary sample within epsilon, or null on a miss.
      * @param edge - the edge treated as a ray.
      */
     march(edge: Edge): Vector2Like | null {
         const { epsilon, maxSteps } = this;
+        const currPos = new Vector2();
 
         let totalDist = 0;
         for (let i = 0; i < maxSteps; i++) {
-            const currPos = edge.at(totalDist);
+            edge.at(totalDist, currPos);
             const step = Math.abs(this.SDF(currPos));
-            totalDist += step;
-
             if (step <= epsilon) return currPos;
+
+            totalDist += step;
             if ((totalDist * totalDist) > edge.lengthSqr) return null;
         }
 
         return null;
     }
-
-    dot(a: Vector2Like, b: Vector2Like): number { return (a.x * b.x) + (a.y * b.y) }
-    len(a: Vector2Like): number { return Math.hypot(a.x, a.y) }
 }
 
 class CircleViewport extends Viewport {
@@ -113,11 +96,51 @@ class CircleViewport extends Viewport {
         return Math.sqrt(x * x + y * y) - radius;
     }
 
-    /** Find edges with one node strictly inside and one strictly outside using the point BVH. */
-    findIntersections(index: NetworkEdgeIndex): Edge[] {
-        const matches: Edge[] = [];
-        index.forEachCandidate(this.center, this.radius, edge => this.intersects(edge) && matches.push(edge));
-        return matches;
+    /** Find boundary points for edges with one endpoint inside and one outside. FIXME WIP. */
+    findIntersections(bvh: BVH<NetworkNode>, edges: readonly NetworkEdge[]): Vector2Like[] {
+        const { center, radius } = this;
+
+        /* guard clause - no points or an invalid radius */
+        if (!bvh.primitives.length || radius <= 0)
+            return [];
+
+        /* skip intersection tests if the entire network bounds fits inside the viewport */
+        if (Math.sqrt(farthestDistanceSquared(bvh.Compact[0].bounds, center)) <= radius)
+            return [];
+
+        /* setup edge deduplication using a cache of edge indices */
+        let visits = edgeVisits.get(edges);
+        if (!visits) {
+            visits = { marks: new Uint32Array(edges.length), stamp: 0 };
+            edgeVisits.set(edges, visits);
+        }
+        const { marks } = visits;
+        let stamp = (visits.stamp + 1) >>> 0;
+        if (stamp === 0) {
+            marks.fill(0);
+            stamp = 1;
+        }
+        visits.stamp = stamp;
+
+        /* traverse only BVH branches whose bounds touch the viewport */
+        const points: Vector2Like[] = [];
+        const radiusSquared = radius * radius;
+        bvh.forEachCandidate(
+            bounds => nearestDistanceSquared(bounds, center) <= radiusSquared,
+            node => {
+                /* for every edge of the node: 1. mark it, 2. SDF check for intersection and, if true, 3. ray-march it */
+                for (const edge of node.incidentEdges) {
+                    const id = edge.id;
+                    if (marks[id] === stamp) continue;
+                    marks[id] = stamp;
+                    if (!this.intersects(edge)) continue;
+
+                    const point = this.march(edge);
+                    if (point) points.push(point);
+                }
+            }
+        );
+        return points;
     }
 }
 
@@ -135,7 +158,7 @@ class BoxViewport extends Viewport {
         return Math.hypot(Math.max(dx, dy, 0.0)) + Math.min(Math.max(dx,dy), 0.0);
     }
 
-    findIntersections(index: NetworkEdgeIndex): Edge[] {
+    findIntersections(): Vector2Like[] {
         throw new Error("not implemented");
     }
 }
