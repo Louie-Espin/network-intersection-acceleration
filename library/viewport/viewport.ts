@@ -41,6 +41,9 @@ class HitInfo {
 
 abstract class Viewport {
 
+    private epsilon: number = 0.001
+    private maxSteps: number = 100
+
     protected constructor(public center: Vector2 = new Vector2(0, 0)) { }
 
     abstract SDF(point: Vector2Like): number;
@@ -67,6 +70,27 @@ abstract class Viewport {
         return (t1 > 0 && t2 < 0) || (t1 < 0 && t2 > 0);
     }
 
+    /**
+     * Treat the given edge as a ray and march along its length using sphere-tracing.
+     * Returns its closest distance to the viewport surface, or `null` if it exceeds its `maxSteps` budget
+     * @param edge - the edge treated as a ray.
+     */
+    march(edge: Edge): Vector2Like | null {
+        const { epsilon, maxSteps } = this;
+
+        let totalDist = 0;
+        for (let i = 0; i < maxSteps; i++) {
+            const currPos = edge.at(totalDist);
+            const step = Math.abs(this.SDF(currPos));
+            totalDist += step;
+
+            if (step <= epsilon) return currPos;
+            if ((totalDist * totalDist) > edge.lengthSqr) return null;
+        }
+
+        return null;
+    }
+
     dot(a: Vector2Like, b: Vector2Like): number { return (a.x * b.x) + (a.y * b.y) }
     len(a: Vector2Like): number { return Math.hypot(a.x, a.y) }
 }
@@ -91,10 +115,9 @@ class CircleViewport extends Viewport {
 
     /** Find edges with one node strictly inside and one strictly outside using the point BVH. */
     findIntersections(index: NetworkEdgeIndex): Edge[] {
-        throw new Error("not implemented");
-        // const matches: Edge[] = [];
-        // index.forEachCrossing(this.center, this.radius, edge => matches.push(edge));
-        // return matches;
+        const matches: Edge[] = [];
+        index.forEachCandidate(this.center, this.radius, edge => this.intersects(edge) && matches.push(edge));
+        return matches;
     }
 }
 
