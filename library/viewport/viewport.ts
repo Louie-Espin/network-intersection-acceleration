@@ -24,10 +24,11 @@ function farthestDistanceSquared(bounds: Bounds, { x, y }: Vector2Like): number 
 
 abstract class Viewport {
 
-    private epsilon: number = 0.001
-    private maxSteps: number = 100
-
-    protected constructor(public center: Vector2 = new Vector2(0, 0)) { }
+    protected constructor(
+        public center: Vector2 = new Vector2(0, 0),
+        public epsilon: number = 0.001,
+        public maxSteps: number = 100
+    ) { }
 
     abstract SDF(point: Vector2Like): number;
     abstract findIntersections(bvh: BVH<NetworkNode>, edges: readonly NetworkEdge[]): Vector2Like[];
@@ -83,7 +84,9 @@ class CircleViewport extends Viewport {
     constructor(
         public radius: number,
         public center: Vector2 = new Vector2(0, 0),
-    ) { super(center) }
+        public epsilon: number = 0.001,
+        public maxSteps: number = 100
+    ) { super(center, epsilon, maxSteps) }
 
     /**
      * Return the signed distance to this viewport's boundary. Negative values indicate the point is inside.
@@ -149,7 +152,9 @@ class BoxViewport extends Viewport {
     constructor(
         public size: Vector2Like,
         public center: Vector2 = new Vector2(0, 0),
-    ) { super(center) }
+        public epsilon: number = 0.001,
+        public maxSteps: number = 100
+    ) { super(center, epsilon, maxSteps) }
 
     SDF(point: Vector2Like): number {
         const { center, size } = this;

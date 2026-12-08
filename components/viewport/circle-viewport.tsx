@@ -8,6 +8,7 @@ import { DynamicDrawUsage, Matrix4, Vector2, type Group, type InstancedMesh, typ
 import type { BVH } from "@/library/bvh/BVH";
 import type { NetworkEdge, NetworkNode } from "@/library/network/helpers";
 import { CircleViewport } from "@/library/viewport/viewport";
+import { useSDFContext } from "@/components/context/sdf-context";
 
 type CircleViewportProps = {
     radius: number; // in CSS pixels (zoom-independent)
@@ -22,6 +23,7 @@ type ViewportQueryState = { bvh: BVH<NetworkNode>, markersMesh: InstancedMesh, c
 function CircleViewportRender({ radius, bvh, edges, showIntersections }: CircleViewportProps) {
     const numSegments = 128; // # of tri's used to render circle/outline
 
+    const { epsilon, maxSteps, viewport } = useSDFContext();
     const viewportRef = useRef<Group>(null);
     const markersRef = useRef<InstancedMesh>(null);
     const { width, height } = useThree(state => state.size);
@@ -44,9 +46,9 @@ function CircleViewportRender({ radius, bvh, edges, showIntersections }: CircleV
             return;
 
         /* Generate a new circle with worldRadius & center, then find intersection points */
-        const circle = new CircleViewport(worldRadius, new Vector2(x, y));
         cachedQuery.current = { bvh, markersMesh, circle };
         const points = circle.findIntersections(bvh, edges);
+        const circle = new CircleViewport(worldRadius, new Vector2(x, y), epsilon, maxSteps);
         markersMesh.count = points.length;
         if (!points.length) return;
 

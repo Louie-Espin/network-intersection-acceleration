@@ -4,7 +4,7 @@ import { ReactNode } from "react";
 
 import { useBVHContext } from "@/components/context/bvh-context";
 import { useViewContext } from "@/components/context/view-context";
-import Button from "@/components/ui/button"
+import { useSDFContext } from "@/components/context/sdf-context";
 import Select from "@/components/ui/select";
 import Slider from "@/components/ui/slider";
 import Checkbox from "@/components/ui/checkbox";
@@ -25,10 +25,10 @@ const strategies = [
 const ControlsGroup = ({ title, children }: { title: string, children?: ReactNode }) => {
     return (
         <fieldset className="w-full px-2 pb-5 pt-2 rounded-2xl border" id={`${title}-card`} >
-            <legend className="text-md font-semibold px-2 bg-black ">
+            <legend className="text-md font-semibold px-2">
                 {title}
             </legend>
-            <div className="flex flex-col justify-start gap-4 px-2">
+            <div className="flex flex-col justify-start gap-2 px-2">
                 {children}
             </div>
         </fieldset>
@@ -48,11 +48,16 @@ const NetworkControls = () => {
         showDelaunay,    setShowDelaunay,
         showNetwork,     setShowNetwork,
     } = useViewContext();
+    const {
+        epsilon, setEpsilon,
+        maxSteps, setMaxSteps,
+        viewport, setViewport,
+    } = useSDFContext();
 
     return (
-        <div className="w-full max-w-xs my-12 ml-6 bg-black rounded-3xl opacity-[.6] pointer-events-auto">
+        <div className="pointer-events-auto mt-4 ml-4 max-w-xs rounded-3xl bg-black/70 text-white xl:max-w-sm">
             <div className="w-full flex flex-col justify-start gap-2 py-6 px-6" id='network-controls' >
-                <h1 className="font-bold text-xl pl-4">Controls</h1>
+                <h1 className="font-bold text-lg pl-4">Controls</h1>
                 <ControlsGroup title="Network">
                     <Select id='network-select' label="Select Network" options={csv_items} value={url} onChange={setURL} />
                 </ControlsGroup>
@@ -72,8 +77,11 @@ const NetworkControls = () => {
                     <Checkbox text="Show Delaunay Triangulation" value={showDelaunay} onChange={setShowDelaunay} />
                     <Checkbox text="Show Network" value={showNetwork} onChange={setShowNetwork} />
                 </ControlsGroup>
-                <ControlsGroup title="Performance">
-                    <Button text="Start Profiling"/>
+                <ControlsGroup title="Intersections">
+                    <Slider id="epsilon-slider" label="Threshold ε"
+                            bounds={{ min: 0.001, max: 0.11 }} step={0.01} value={epsilon} onChange={setEpsilon} />
+                    <Slider id="maxSteps-slider" label="Max Ray-March Steps"
+                            bounds={{ min: 10, max: 100 }} step={10} value={maxSteps} onChange={setMaxSteps} />
                 </ControlsGroup>
             </div>
         </div>
