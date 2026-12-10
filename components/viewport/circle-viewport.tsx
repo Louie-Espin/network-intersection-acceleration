@@ -7,6 +7,7 @@ import { DynamicDrawUsage, Matrix4, Vector2, type Group, type InstancedMesh, typ
 
 import type { BVH } from "@/library/bvh/BVH";
 import type { NetworkEdge, NetworkNode } from "@/library/network/helpers";
+import { profileIntersectionQuery, type QueryTimingSample } from "@/library/profiler";
 import { CircleViewport } from "@/library/viewport/viewport";
 import { useSDFContext } from "@/components/context/sdf-context";
 
@@ -15,12 +16,13 @@ type CircleViewportProps = {
     bvh: BVH<NetworkNode>;
     edges: readonly NetworkEdge[];
     showIntersections: boolean;
+    onQueryTiming: (sample: QueryTimingSample) => void;
 };
 
-type ViewportQueryState = { bvh: BVH<NetworkNode>, markersMesh: InstancedMesh, circle: CircleViewport }
+type ViewportQueryState = { bvh: BVH<NetworkNode>, edges: readonly NetworkEdge[], markersMesh: InstancedMesh, circle: CircleViewport };
 
 /** Camera-centered circle overlay with intersection point markers */
-function CircleViewportRender({ radius, bvh, edges, showIntersections }: CircleViewportProps) {
+function CircleViewportRender({ radius, bvh, edges, showIntersections, onQueryTiming }: CircleViewportProps) {
     const numSegments = 128; // # of tri's used to render circle/outline
 
     const { epsilon, maxSteps, viewport } = useSDFContext();
@@ -34,21 +36,23 @@ function CircleViewportRender({ radius, bvh, edges, showIntersections }: CircleV
 
     function updateIntersectionMarkers(markersMesh: InstancedMesh, { x, y }: Vector2Like, worldUnitsPerPixel: number) {
         const worldRadius = radius * worldUnitsPerPixel;
-        if (!showIntersections || !Number.isFinite(worldRadius) || worldRadius <= 0) {
+        if (!edges.length || !Number.isFinite(worldRadius) || worldRadius <= 0) {
             cachedQuery.current = null;
             markersMesh.count = 0;
             return;
         }
 
-        /* Avoid re-doing work each frame if the viewport hasn't been panned or zoomed FIXME invalidate cache if bvh is rebuilt? */
+        /* Reuse the markers while the query inputs and mesh are unchanged. */
         const prev = cachedQuery.current;
-        if (prev && prev.circle.radius === worldRadius && prev.circle.center.x === x && prev.circle.center.y === y)
+        if (prev?.bvh === bvh && prev.edges === edges && prev.markersMesh === markersMesh &&
+            prev.circle.radius === worldRadius && prev.circle.center.x === x && prev.circle.center.y === y)
             return;
 
         /* Generate a new circle with worldRadius & center, then find intersection points */
-        cachedQuery.current = { bvh, markersMesh, circle };
-        const points = circle.findIntersections(bvh, edges);
         const circle = new CircleViewport(worldRadius, new Vector2(x, y), epsilon, maxSteps);
+        const { points, timing } = profileIntersectionQuery(circle, bvh, edges);
+        cachedQuery.current = { bvh, edges, markersMesh, circle };
+        onQueryTiming(timing);
         markersMesh.count = points.length;
         if (!points.length) return;
 
