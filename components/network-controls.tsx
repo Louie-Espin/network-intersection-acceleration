@@ -79,7 +79,7 @@ const NetworkControls = () => {
                 </ControlsGroup>
                 <ControlsGroup title="Intersections">
                     <Slider id="epsilon-slider" label="Threshold ε"
-                            bounds={{ min: 0.001, max: 0.11 }} step={0.01} value={epsilon} onChange={setEpsilon} />
+                            bounds={{ min: 0.001, max: 0.01 }} step={0.001} value={epsilon} onChange={setEpsilon} />
                     <Slider id="maxSteps-slider" label="Max Ray-March Steps"
                             bounds={{ min: 10, max: 100 }} step={10} value={maxSteps} onChange={setMaxSteps} />
                 </ControlsGroup>
