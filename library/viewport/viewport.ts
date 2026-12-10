@@ -7,6 +7,23 @@ import type { NetworkEdge, NetworkNode } from "@/library/network/helpers";
 
 // Each network reuses its marks across queries and BVH rebuilds.
 const edgeVisits = new WeakMap<readonly NetworkEdge[], { marks: Uint32Array; stamp: number }>();
+const branchDegrees = new WeakMap<BVH<NetworkNode>, Float64Array>();
+
+function getBranchDegrees(bvh: BVH<NetworkNode>): Float64Array {
+    const cached = branchDegrees.get(bvh);
+    if (cached) return cached;
+
+    const tree = bvh.Compact;
+    const degrees = new Float64Array(tree.length);
+    for (let index = tree.length - 1; index >= 0; index--) {
+        const { childIdx, primitives } = tree[index];
+        degrees[index] = childIdx
+            ? degrees[childIdx] + degrees[childIdx + 1]
+            : primitives.reduce((sum, node) => sum + node.incidentEdges.length, 0);
+    }
+    branchDegrees.set(bvh, degrees);
+    return degrees;
+}
 
 function nearestDistanceSquared(bounds: Bounds, { x, y }: Vector2Like): number {
     const { Min: min, Max: max } = bounds;
@@ -75,7 +92,7 @@ abstract class Viewport {
             if ((totalDist * totalDist) > edge.lengthSqr) return null;
         }
 
-        return null;
+        return currPos;
     }
 }
 
@@ -99,19 +116,56 @@ class CircleViewport extends Viewport {
         return Math.sqrt(x * x + y * y) - radius;
     }
 
-    /** Find boundary points for edges with one endpoint inside and one outside. FIXME WIP. */
+    /** Find boundary points by scanning the side with fewer incident-edge references. */
     findIntersections(bvh: BVH<NetworkNode>, edges: readonly NetworkEdge[]): Vector2Like[] {
         const { center, radius } = this;
+        const tree = bvh.Compact;
+        if (!bvh.primitives.length || radius <= 0 || !Number.isFinite(radius) ||
+            !Number.isFinite(center.x) || !Number.isFinite(center.y)) return [];
 
-        /* guard clause - no points or an invalid radius */
-        if (!bvh.primitives.length || radius <= 0)
-            return [];
+        const root = tree[0].bounds;
+        if (Math.sqrt(farthestDistanceSquared(root, center)) <= radius ||
+            Math.sqrt(nearestDistanceSquared(root, center)) >= radius) return [];
 
-        /* skip intersection tests if the entire network bounds fits inside the viewport */
-        if (Math.sqrt(farthestDistanceSquared(bvh.Compact[0].bounds, center)) <= radius)
-            return [];
+        const degrees = getBranchDegrees(bvh);
+        const insideNodes: NetworkNode[] = [];
+        const outsideNodes: NetworkNode[] = [];
+        const inside = [insideNodes];
+        const outside = [outsideNodes];
+        let insideDegree = 0;
+        let outsideDegree = 0;
 
-        /* setup edge deduplication using a cache of edge indices */
+        const stack = [0];
+        while (stack.length) {
+            const index = stack.pop()!;
+            const { bounds, childIdx, primitives } = tree[index];
+            const degree = degrees[index];
+            if (degree === 0) continue;
+
+            if (index !== 0 && Math.sqrt(nearestDistanceSquared(bounds, center)) > radius) {
+                outside.push(primitives);
+                outsideDegree += degree;
+            } else if (index !== 0 && Math.sqrt(farthestDistanceSquared(bounds, center)) < radius) {
+                inside.push(primitives);
+                insideDegree += degree;
+            } else if (childIdx) {
+                stack.push(childIdx, childIdx + 1);
+            } else {
+                // A mixed leaf needs point tests before its adjacency lists are opened.
+                for (const node of primitives) {
+                    const distance = this.SDF(node);
+                    if (distance < 0) {
+                        insideNodes.push(node);
+                        insideDegree += node.incidentEdges.length;
+                    } else if (distance > 0) {
+                        outsideNodes.push(node);
+                        outsideDegree += node.incidentEdges.length;
+                    }
+                }
+            }
+        }
+        if (!insideDegree || !outsideDegree) return [];
+
         let visits = edgeVisits.get(edges);
         if (!visits) {
             visits = { marks: new Uint32Array(edges.length), stamp: 0 };
@@ -125,13 +179,9 @@ class CircleViewport extends Viewport {
         }
         visits.stamp = stamp;
 
-        /* traverse only BVH branches whose bounds touch the viewport */
         const points: Vector2Like[] = [];
-        const radiusSquared = radius * radius;
-        bvh.forEachCandidate(
-            bounds => nearestDistanceSquared(bounds, center) <= radiusSquared,
-            node => {
-                /* for every edge of the node: 1. mark it, 2. SDF check for intersection and, if true, 3. ray-march it */
+        for (const nodes of insideDegree <= outsideDegree ? inside : outside) {
+            for (const node of nodes) {
                 for (const edge of node.incidentEdges) {
                     const id = edge.id;
                     if (marks[id] === stamp) continue;
@@ -142,7 +192,7 @@ class CircleViewport extends Viewport {
                     if (point) points.push(point);
                 }
             }
-        );
+        }
         return points;
     }
 }
